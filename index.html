@@ -162,10 +162,11 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="pri" id="bxExport">Export backup file</button>
     <button id="bxCopy">Copy backup as text</button>
+    <button class="pri" id="bxImport">Import backup file</button>
+    <input id="bxFile" type="file" accept=".json,application/json,text/plain" hidden>
   </div>
-  <div class="add" style="margin-top:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+  <div style="margin-top:14px;max-width:420px">
     <label>When importing<select id="bxMode"><option value="merge">Merge: add to what's here</option><option value="replace">Replace: delete what's here first</option></select></label>
-    <label>Import backup file<input id="bxFile" type="file" accept=".json,application/json,text/plain"></label>
   </div>
   <details style="margin-top:10px"><summary style="cursor:pointer;min-height:32px">Or paste backup text</summary>
     <textarea id="bxText" rows="4" style="width:100%;margin-top:8px;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);color:var(--ink)" placeholder="Paste the copied backup here"></textarea>
@@ -179,6 +180,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
   <div class="scroll"><table id="repTbl"><thead><tr><th>Month</th><th>Income</th><th>Spent</th><th>% of income</th><th>Vs limit</th><th>Saved</th></tr></thead><tbody></tbody></table></div>
   <p class="note">Last 12 months. Months with no expenses and no income are skipped.</p>
 </section>
+<p class="note" style="text-align:center;margin:20px 0 0">App version 1.6 · 12 Dec 2026</p>
 </main>
 
 <dialog id="dlg"><form method="dialog" id="setForm">
@@ -314,6 +316,7 @@ async function doImport(txt){
     settings={...settings,fixed:fx,byMonth:{...(bs.byMonth||{}),...(settings.byMonth||{})},catLimits:{...(bs.catLimits||{}),...(settings.catLimits||{})},income:settings.income||bs.income||0,limit:settings.limit||bs.limit||0,currency:settings.currency||bs.currency||"EGP"}}
   store?.saveSettings(settings);render();toast(`Imported ${n} expense${n===1?"":"s"}`,false)}
 $("bxFile").addEventListener("change",async ev=>{const f=ev.target.files[0];if(!f)return;try{await doImport(await f.text())}catch(e){toast("Couldn't read that file",false)}ev.target.value=""});
+$("bxImport").onclick=()=>$("bxFile").click();
 $("bxPaste").onclick=()=>{const t=$("bxText").value.trim();if(t){doImport(t);$("bxText").value=""}};
 $("bxCopy").onclick=async()=>{try{await navigator.clipboard.writeText(backupText());toast("Backup copied. Paste it on the other device",false)}catch(e){$("bxText").value=backupText();$("bxText").closest("details").open=true;$("bxText").select();toast("Select all and copy the text below",false)}};
 $("bxExport").onclick=async()=>{const txt=backupText(),name="my-expenses-backup-"+today+".json";
@@ -399,5 +402,5 @@ function err(e){console.warn(e);$("status").textContent="Sync problem, latest ch
 <div id="iosHint" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#0c0d0e;color:#fff;border-radius:12px;padding:14px 16px;z-index:20;font-size:15px;box-shadow:0 6px 24px #0006"><b>Install as an app:</b> tap Share, then <b>Add to Home Screen</b>, and make sure <b>Open as Web App</b> is on. Then open it from the icon. <button id="iosX" style="float:right;min-height:32px;background:transparent;color:#fff;border-color:#555;margin-top:6px">OK</button></div>
 <script>{const sa=navigator.standalone||matchMedia("(display-mode: standalone)").matches;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 if(ios&&!sa){const h=document.getElementById("iosHint");h.hidden=false;document.getElementById("iosX").onclick=()=>h.hidden=true}}</script>
-<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));try{navigator.storage?.persist?.()}catch(e){}</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{}));try{navigator.storage?.persist?.()}catch(e){}</script>
 </body></html>
