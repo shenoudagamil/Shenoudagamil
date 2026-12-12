@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0c0d0e">
 <title>Daily expenses vs income</title>
-<meta name="claude:search" content="A personal budget tracker that records daily living expenses and compares them with monthly income. Add expenses with date, amount, category and note, then see the month's total spent, what remains, a daily allowance and spending by category as bars, plus a monthly report of spending as a share of income. Set a monthly spending limit and per-category limits, with warnings when you get close. Steel grey and black panels with a red alarm accent. Also known as an expense tracker, spending log or monthly budget app.">
+<meta name="claude:search" content="A personal budget tracker that records daily living expenses and compares them with monthly income. Add expenses with date, amount, category and note, then see the month's total spent, what remains, a daily allowance and spending by category as bars, plus a monthly report of spending as a share of income. Fixed monthly expenses such as loans and installments are added automatically each month. Set a monthly spending limit and per-category limits, with warnings when you get close. Steel grey and black panels with a red alarm accent. Also known as an expense tracker, spending log or monthly budget app.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#20252a);--ink:light-dark(#0c0d0e,#eef1f3);--mute:light-dark(#545b62,#9aa3ab);--line:light-dark(#bcc4cb,#333a41);--red:#e8251a;--ok:light-dark(#0c0d0e,#eef1f3);--track:light-dark(#e6eaed,#2b3137)}
@@ -81,6 +81,7 @@ dialog .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .toast.on{display:flex}.toast button{background:transparent;color:#fff;border-color:#555;min-height:36px}
 .warn{background:var(--red);color:#fff;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-weight:600}.warn.soft{background:#f2b705;color:#0c0d0e}.cat .lim{grid-column:2/-1;font-size:13px;color:var(--mute);margin-top:-4px}.cat .lim.over{color:var(--red);font-weight:600}.cat .bar i.over{background:var(--red)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:end;white-space:nowrap}th{font-size:13px;color:var(--mute);font-weight:600}th:first-child,td:first-child{text-align:start}td.neg{color:var(--red);font-weight:600}tr.cur td{font-weight:600}.pbar{display:inline-block;width:60px;height:8px;background:var(--track);border-radius:4px;margin-inline-start:8px;vertical-align:middle;overflow:hidden}.pbar i{display:block;height:100%;background:var(--ink)}.pbar i.hot{background:var(--red)}
+.fx{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.fx .n{font-size:14px;color:var(--mute)}.fx .acts{display:flex;gap:2px}.fx .acts button{border:0;background:transparent;min-width:40px;padding:0;color:var(--mute)}.fx.done{opacity:.55}
 .status{font-size:13px;color:#aab2ba}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -104,7 +105,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
     <div class="meter" aria-hidden="true"><i id="meter"></i><b id="todayMark"></b></div>
     <div class="mrow"><span id="spentTxt"></span><span id="incTxt"></span></div>
     <div class="stats">
-      <div><small>Spent so far</small><strong id="sSpent">0</strong></div>
+      <div><small>Spent (incl. fixed)</small><strong id="sSpent">0</strong></div>
       <div><small id="sIncL">Monthly income</small><strong id="sInc">0</strong></div>
       <div><small id="sDailyL">You can spend per day</small><strong id="sDaily">0</strong></div>
       <div><small>Average spent per day</small><strong id="sAvg">0</strong></div>
@@ -140,6 +141,21 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
   </div>
 </section>
 
+<section class="card" id="fixed" style="margin-top:16px">
+  <h2>Fixed monthly expenses</h2>
+  <p class="note" style="margin-top:-6px">Loans, gam'eya, maintenance, subscriptions… Add them once and they're counted automatically every month in your totals, limit and report.</p>
+  <div id="fxList"></div>
+  <form id="fxForm" class="add" autocomplete="off" style="margin-top:14px">
+    <label class="full">Name<input id="xName" required maxlength="60" placeholder="e.g. Car loan, Gam'eya, Building maintenance"></label>
+    <label>Amount each month<input id="xAmt" type="number" inputmode="decimal" step="0.01" min="0" required></label>
+    <label>Category<select id="xCat"></select></label>
+    <label>Day of month it's paid<input id="xDay" type="number" inputmode="numeric" min="1" max="31" value="1" required></label>
+    <label>Starts in<input id="xStart" type="month" required></label>
+    <label class="full">Number of months (leave empty if it never ends)<input id="xMonths" type="number" inputmode="numeric" min="1" step="1" placeholder="e.g. 12 for a one-year loan"></label>
+    <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" type="submit" id="xSave" style="flex:1">Add fixed expense</button><button type="button" id="xCancel" hidden>Cancel edit</button></div>
+  </form>
+</section>
+
 <section class="card rep" id="report" style="margin-top:16px">
   <div class="list head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Monthly report</h2><button id="copyRep">Copy report</button></div>
   <p class="big" id="repHead" style="font-size:clamp(20px,3.4vw,28px);margin:12px 0 16px"></p>
@@ -162,7 +178,11 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 
 <script>
 {
-const CATS=["Food & groceries","Rent & housing","Transport","Utilities","Phone & internet","Health","Shopping","Eating out","Education","Entertainment","Family & gifts","Other"];
+const CATS=["Food & groceries","Rent & housing","Transport","Utilities","Phone & internet","Health","Shopping","Eating out","Education","Entertainment","Family & gifts","Loans & installments","Gam'eya","Maintenance","Other"];
+const mIdx=m=>{const[y,mo]=m.split("-").map(Number);return y*12+mo-1};
+function fixedFor(m){const out=[];for(const f of settings.fixed||[]){if(!f||!(+f.amount>0))continue;const k=mIdx(m)-mIdx(f.start||m);if(k<0||(+f.months>0&&k>=+f.months))continue;
+  const day=Math.min(Math.max(1,+f.day||1),mDays(m));out.push(["fx:"+f.id+":"+m,{date:m+"-"+pad(day),amount:+f.amount,cat:f.cat||"Other",note:f.name+(+f.months>0?` · payment ${k+1} of ${f.months}`:""),fixed:f.id,ts:0}])}return out}
+const monthEntries=m=>Object.entries(exps).filter(([,e])=>e.date?.startsWith(m)).concat(fixedFor(m));
 const CURS=["EGP","USD","EUR","GBP","SAR","AED","KWD","QAR"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -171,7 +191,7 @@ const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const today=ymd(new Date());
 let view=today.slice(0,7);
 let exps={};                       // id -> {date,amount,cat,note,ts}
-let settings={income:0,currency:"EGP",byMonth:{},limit:0,catLimits:{}};
+let settings={income:0,currency:"EGP",byMonth:{},limit:0,catLimits:{},fixed:[]};
 let cat=CATS[0],editing=null,lastDel=null,toastT;
 let store=null;                    // {save(e),del(id),saveSettings()}
 
@@ -189,7 +209,7 @@ setCat(cat);$("fDate").value=today;
 function render(){
   $("mlabel").textContent=mName(view);
   const inc=incomeFor(view),days=mDays(view);
-  const list=Object.entries(exps).filter(([,e])=>e.date?.startsWith(view));
+  const list=monthEntries(view);
   const spent=list.reduce((s,[,e])=>s+(+e.amount||0),0);
   const lim=+settings.limit||0,cap=lim||inc;
   const rem=cap-spent;
@@ -218,7 +238,7 @@ function render(){
   const CL=settings.catLimits||{};
   $("cats").innerHTML=cs.length?cs.map(([c,v])=>{const l=+CL[c]||0,o=l&&v>l;return `<div class="cat"><span>${esc(c)}</span><div class="bar"><i class="${o?"over":""}" style="width:${l?Math.min(100,v/l*100):v/max*100}%"></i></div><span class="v">${esc(money(v))}${l?"":" · "+(spent?Math.round(v/spent*100):0)+"%"}</span>${l?`<span class="lim ${o?"over":""}">${o?"Over limit by "+esc(money(v-l)):esc(money(l-v))+" left of "+esc(money(l))+" limit"}</span>`:""}</div>`}).join(""):`<p class="empty">No spending recorded for ${esc(mName(view))} yet.</p>`;
 
-  const per=Array(days).fill(0);for(const[,e]of list)per[+e.date.slice(8)-1]+=+e.amount||0;
+  const per=Array(days).fill(0);for(const[,e]of list)if(!e.fixed)per[+e.date.slice(8)-1]+=+e.amount||0;
   const allow=cap/days,pm=Math.max(...per,allow||0,1);
   $("days").innerHTML=per.map((v,i)=>`<i class="${!v?"zero":inc&&v>allow?"over":""}" style="height:${v?Math.max(3,v/pm*100):2}%" title="${i+1}: ${esc(money(v))}"></i>`).join("");
   $("dEnd").textContent=days;
@@ -229,13 +249,13 @@ function render(){
   for(const[id,e]of shown){
     if(e.date!==cur){cur=e.date;const tot=shown.filter(([,x])=>x.date===cur).reduce((s,[,x])=>s+(+x.amount||0),0);
       const[y,mo,d]=cur.split("-").map(Number);html+=`<div class="day"><span>${esc(new Date(y,mo-1,d).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"}))}</span><span>${esc(money(tot))}</span></div>`}
-    html+=`<div class="row"><div><div class="t">${esc(e.cat)}</div>${e.note?`<div class="n">${esc(e.note)}</div>`:""}</div><div class="a">${esc(money(+e.amount))}</div><div class="acts"><button data-ed="${esc(id)}" aria-label="Edit">Edit</button><button data-del="${esc(id)}" aria-label="Delete">✕</button></div></div>`;
+    html+=`<div class="row"><div><div class="t">${esc(e.cat)}</div>${e.note?`<div class="n">${esc(e.note)}</div>`:""}</div><div class="a">${esc(money(+e.amount))}</div><div class="acts">${e.fixed?`<button data-fx="1" aria-label="Manage fixed expense">Fixed</button>`:`<button data-ed="${esc(id)}" aria-label="Edit">Edit</button><button data-del="${esc(id)}" aria-label="Delete">✕</button>`}</div></div>`;
   }
-  renderReport();
+  renderReport();renderFixed();
   $("list").innerHTML=html||`<p class="empty">${q?"Nothing matches your search.":"No expenses yet this month. Add your first one above."}</p>`;
 }
 
-function monthStats(m){const sp=Object.values(exps).filter(e=>e.date?.startsWith(m)).reduce((a,e)=>a+(+e.amount||0),0),inc=incomeFor(m),lim=+settings.limit||0;return{m,sp,inc,lim,pct:inc?sp/inc*100:null,saved:inc-sp}}
+function monthStats(m){const sp=monthEntries(m).map(x=>x[1]).reduce((a,e)=>a+(+e.amount||0),0),inc=incomeFor(m),lim=+settings.limit||0;return{m,sp,inc,lim,pct:inc?sp/inc*100:null,saved:inc-sp}}
 function reportRows(){const r=[];for(let k=0;k<12;k++){const st=monthStats(shift(view,-k));if(st.sp||(k===0))r.push(st)}return r}
 function renderReport(){
   const rows=reportRows(),c=rows[0];
@@ -244,6 +264,25 @@ function renderReport(){
 }
 $("copyRep").onclick=async()=>{const rows=reportRows();const t=[$("repHead").textContent,""].concat(rows.map(r=>`${mName(r.m)}: spent ${money(r.sp)}${r.inc?` of ${money(r.inc)} income (${Math.round(r.pct)}%), saved ${money(r.saved)}`:""}${r.lim?`, limit ${money(r.lim)}`:""}`)).join("\n");
   try{await navigator.clipboard.writeText(t);toast("Report copied",false)}catch(e){toast("Couldn't copy here",false)}};
+let fxEdit=null;
+$("xCat").innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");
+function fxReset(){fxEdit=null;$("fxForm").reset();$("xDay").value=1;$("xStart").value=today.slice(0,7);$("xCat").value="Loans & installments";$("xSave").textContent="Add fixed expense";$("xCancel").hidden=true}
+fxReset();
+function renderFixed(){const fx=settings.fixed||[];const cur=today.slice(0,7);
+  const tot=fixedFor(view).reduce((a,[,e])=>a+e.amount,0);
+  $("fxList").innerHTML=fx.length?fx.map(f=>{const k=mIdx(cur)-mIdx(f.start||cur),n=+f.months||0,done=n&&k>=n,notyet=k<0;
+    const st=n?(done?"Finished":notyet?`Starts ${mName(f.start)} · ${n} months`:`Payment ${k+1} of ${n} · ${n-k-1} left`):(notyet?`Starts ${mName(f.start)}`:"Every month");
+    return `<div class="fx ${done?"done":""}"><div><div style="font-weight:500">${esc(f.name)}</div><div class="n">${esc(f.cat)} · day ${+f.day||1} · ${esc(st)}</div></div><strong>${esc(money(+f.amount))}</strong><div class="acts"><button data-fe="${esc(f.id)}">Edit</button><button data-fd="${esc(f.id)}" aria-label="Delete">✕</button></div></div>`}).join("")+`<div class="mrow" style="margin-top:10px"><span>Fixed total for ${esc(mName(view))}</span><strong style="color:var(--ink)">${esc(money(tot))}</strong></div>`:`<p class="empty">No fixed expenses yet.</p>`}
+function saveFixed(list){settings={...settings,fixed:list};store?.saveSettings(settings);render()}
+$("fxForm").addEventListener("submit",ev=>{ev.preventDefault();
+  const f={id:fxEdit||("f"+Date.now().toString(36)),name:$("xName").value.trim(),amount:Math.round(parseFloat($("xAmt").value)*100)/100,cat:$("xCat").value,day:Math.min(31,Math.max(1,parseInt($("xDay").value)||1)),start:$("xStart").value||today.slice(0,7),months:parseInt($("xMonths").value)||0};
+  if(!f.name||!(f.amount>0))return;
+  const list=(settings.fixed||[]).filter(x=>x.id!==f.id).concat(f);const was=fxEdit;fxReset();saveFixed(list);toast(was?"Fixed expense updated":"Fixed expense added",false)});
+$("xCancel").onclick=fxReset;
+$("fxList").addEventListener("click",ev=>{const e=ev.target.closest("[data-fe]"),d=ev.target.closest("[data-fd]");
+  if(e){const f=(settings.fixed||[]).find(x=>x.id===e.dataset.fe);if(!f)return;fxEdit=f.id;$("xName").value=f.name;$("xAmt").value=f.amount;$("xCat").value=f.cat;$("xDay").value=f.day;$("xStart").value=f.start;$("xMonths").value=f.months||"";$("xSave").textContent="Save changes";$("xCancel").hidden=false;$("xName").focus()}
+  if(d){const old=settings.fixed||[];lastFx=old;saveFixed(old.filter(x=>x.id!==d.dataset.fd));toast("Fixed expense deleted",true)}});
+let lastFx=null;
 function resetForm(){editing=null;$("addForm").reset();$("fDate").value=view===today.slice(0,7)?today:view+"-01";$("formTitle").textContent="Add an expense";$("fSave").textContent="Add expense";$("fCancel").hidden=true}
 
 $("addForm").addEventListener("submit",ev=>{ev.preventDefault();
@@ -253,19 +292,20 @@ $("addForm").addEventListener("submit",ev=>{ev.preventDefault();
   exps[id]=e;store?.save(id,e);
   if(e.date.slice(0,7)!==view)view=e.date.slice(0,7);
   const was=editing;resetForm();render();
-  const ms=Object.values(exps).filter(x=>x.date?.startsWith(view)),tot=ms.reduce((a,x)=>a+(+x.amount||0),0),cp=(+settings.limit||0)||incomeFor(view);
+  const ms=monthEntries(view).map(x=>x[1]),tot=ms.reduce((a,x)=>a+(+x.amount||0),0),cp=(+settings.limit||0)||incomeFor(view);
   const cl=+(settings.catLimits||{})[e.cat]||0,ct=ms.filter(x=>x.cat===e.cat).reduce((a,x)=>a+(+x.amount||0),0);
   toast(cl&&ct>cl?`Added. ${e.cat} is over its limit!`:cp&&tot>cp?"Added. You're over your monthly limit!":cp&&tot>=.8*cp?`Added. ${Math.round(tot/cp*100)}% of your limit used`:(was?"Expense updated":"Expense added"),false);$("fAmt").focus();
 });
 $("fCancel").onclick=resetForm;
 $("chips").addEventListener("click",ev=>{const b=ev.target.closest("button");if(b)setCat(b.dataset.c)});
 $("list").addEventListener("click",ev=>{
+  if(ev.target.closest("[data-fx]")){$("fixed").scrollIntoView({behavior:"smooth"});return}
   const ed=ev.target.closest("[data-ed]"),dl=ev.target.closest("[data-del]");
   if(ed){const id=ed.dataset.ed,e=exps[id];if(!e)return;editing=id;$("fAmt").value=e.amount;$("fDate").value=e.date;$("fNote").value=e.note||"";setCat(CATS.includes(e.cat)?e.cat:"Other");
     $("formTitle").textContent="Edit expense";$("fSave").textContent="Save changes";$("fCancel").hidden=false;$("addForm").scrollIntoView({behavior:"smooth",block:"center"});$("fAmt").focus({preventScroll:true})}
-  if(dl){const id=dl.dataset.del;lastDel=[id,exps[id]];delete exps[id];store?.del(id);if(editing===id)resetForm();render();toast("Expense deleted",true)}
+  if(dl){lastFx=null;const id=dl.dataset.del;lastDel=[id,exps[id]];delete exps[id];store?.del(id);if(editing===id)resetForm();render();toast("Expense deleted",true)}
 });
-$("undo").onclick=()=>{if(lastDel){const[id,e]=lastDel;exps[id]=e;store?.save(id,e);lastDel=null;render()}$("toast").classList.remove("on")};
+$("undo").onclick=()=>{if(lastFx){saveFixed(lastFx);lastFx=null}else if(lastDel){const[id,e]=lastDel;exps[id]=e;store?.save(id,e);lastDel=null;render()}$("toast").classList.remove("on")};
 function toast(t,undo){$("toastTxt").textContent=t;$("undo").hidden=!undo;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("on"),undo?6000:2200)}
 $("prev").onclick=()=>{view=shift(view,-1);resetForm();render()};
 $("next").onclick=()=>{view=shift(view,1);resetForm();render()};
@@ -307,7 +347,7 @@ $("status").textContent="Saved on this device only";
       if(snap.metadata?.fromCache&&!snap.docs.length)return;
       const n={};for(const d of snap.docs)n[d.id]={...d.data()};exps=n;gotE=true;render();done()},err);
     db.doc(setPath).onSnapshot(snap=>{
-      if(snap.exists)settings={income:0,currency:"EGP",byMonth:{},limit:0,catLimits:{},...snap.data()};gotS=true;render();done()},err);
+      if(snap.exists)settings={income:0,currency:"EGP",byMonth:{},limit:0,catLimits:{},fixed:[],...snap.data()};gotS=true;render();done()},err);
   }catch(e){clearTimeout(timer);err(e)}
 })();
 (async()=>{try{
