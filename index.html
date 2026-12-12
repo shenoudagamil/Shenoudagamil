@@ -359,5 +359,8 @@ $("status").textContent="Saved on this device only";
 function err(e){console.warn(e);$("status").textContent="Sync problem, latest change may not be saved"}
 }
 </script>
+<div id="iosHint" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#0c0d0e;color:#fff;border-radius:12px;padding:14px 16px;z-index:20;font-size:15px;box-shadow:0 6px 24px #0006"><b>Install as an app:</b> tap Share, then <b>Add to Home Screen</b>, and make sure <b>Open as Web App</b> is on. Then open it from the icon. <button id="iosX" style="float:right;min-height:32px;background:transparent;color:#fff;border-color:#555;margin-top:6px">OK</button></div>
+<script>{const sa=navigator.standalone||matchMedia("(display-mode: standalone)").matches;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+if(ios&&!sa){const h=document.getElementById("iosHint");h.hidden=false;document.getElementById("iosX").onclick=()=>h.hidden=true}}</script>
 <script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));try{navigator.storage?.persist?.()}catch(e){}</script>
 </body></html>
