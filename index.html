@@ -165,6 +165,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
     <button class="pri" id="bxImport">Import backup file</button>
     <input id="bxFile" type="file" accept=".json,application/json,text/plain" hidden>
   </div>
+  <p id="bxInfo" hidden style="margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--track);font-weight:500"></p>
   <div style="margin-top:14px;max-width:420px">
     <label>When importing<select id="bxMode"><option value="merge">Merge: add to what's here</option><option value="replace">Replace: delete what's here first</option></select></label>
   </div>
@@ -180,7 +181,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
   <div class="scroll"><table id="repTbl"><thead><tr><th>Month</th><th>Income</th><th>Spent</th><th>% of income</th><th>Vs limit</th><th>Saved</th></tr></thead><tbody></tbody></table></div>
   <p class="note">Last 12 months. Months with no expenses and no income are skipped.</p>
 </section>
-<p class="note" style="text-align:center;margin:20px 0 0">App version 1.6 · 12 Dec 2026</p>
+<p class="note" style="text-align:center;margin:20px 0 0">App version 1.7 · 12 Dec 2026</p>
 </main>
 
 <dialog id="dlg"><form method="dialog" id="setForm">
@@ -314,7 +315,10 @@ async function doImport(txt){
   if(replace)settings={...settings,...bs};
   else{const fx=[...(settings.fixed||[])];for(const f of bs.fixed||[])if(f&&!fx.some(x=>x.id===f.id))fx.push(f);
     settings={...settings,fixed:fx,byMonth:{...(bs.byMonth||{}),...(settings.byMonth||{})},catLimits:{...(bs.catLimits||{}),...(settings.catLimits||{})},income:settings.income||bs.income||0,limit:settings.limit||bs.limit||0,currency:settings.currency||bs.currency||"EGP"}}
-  store?.saveSettings(settings);render();toast(`Imported ${n} expense${n===1?"":"s"}`,false)}
+  store?.saveSettings(settings);render();
+  const nf=(bs.fixed||[]).length,tot=Object.keys(inc).length,when=b.exported?new Date(b.exported).toLocaleString():"";
+  const msg=`Backup${when?" from "+when:""}: ${tot} daily expense${tot===1?"":"s"}, ${nf} fixed expense${nf===1?"":"s"}${bs.income?", income "+money(+bs.income):""}. `+(replace?"Everything was replaced.":`${n} new or updated expense${n===1?"":"s"} added.`);
+  $("bxInfo").textContent=msg;$("bxInfo").hidden=false;toast("Import done",false)}
 $("bxFile").addEventListener("change",async ev=>{const f=ev.target.files[0];if(!f)return;try{await doImport(await f.text())}catch(e){toast("Couldn't read that file",false)}ev.target.value=""});
 $("bxImport").onclick=()=>$("bxFile").click();
 $("bxPaste").onclick=()=>{const t=$("bxText").value.trim();if(t){doImport(t);$("bxText").value=""}};
