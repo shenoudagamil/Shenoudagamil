@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0c0d0e">
 <title>Daily expenses vs income</title>
-<meta name="claude:search" content="A personal budget tracker that records daily living expenses and compares them with monthly income. Add expenses with date, amount, category and note, then see the month's total spent, what remains, a daily allowance and spending by category as bars, plus a monthly report of spending as a share of income. Fixed monthly expenses such as loans and installments are added automatically each month. Set a monthly spending limit and per-category limits, with warnings when you get close. Steel grey and black panels with a red alarm accent. Also known as an expense tracker, spending log or monthly budget app.">
+<meta name="claude:search" content="A personal budget tracker that records daily living expenses and compares them with monthly income. Add expenses with date, amount, category and note, then see the month's total spent, what remains, a daily allowance and spending by category as bars, plus a monthly report of spending as a share of income. Fixed monthly expenses such as loans and installments are added automatically each month. Export and import a backup file to move data between devices. Set a monthly spending limit and per-category limits, with warnings when you get close. Steel grey and black panels with a red alarm accent. Also known as an expense tracker, spending log or monthly budget app.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#20252a);--ink:light-dark(#0c0d0e,#eef1f3);--mute:light-dark(#545b62,#9aa3ab);--line:light-dark(#bcc4cb,#333a41);--red:#e8251a;--ok:light-dark(#0c0d0e,#eef1f3);--track:light-dark(#e6eaed,#2b3137)}
@@ -156,6 +156,23 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
   </form>
 </section>
 
+<section class="card" id="backup" style="margin-top:16px">
+  <h2>Export &amp; import</h2>
+  <p class="note" style="margin-top:-6px">Move your data between phone and computer: export a backup file here, send it to yourself (WhatsApp, email, Files), then import it on the other device.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="pri" id="bxExport">Export backup file</button>
+    <button id="bxCopy">Copy backup as text</button>
+  </div>
+  <div class="add" style="margin-top:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+    <label>When importing<select id="bxMode"><option value="merge">Merge: add to what's here</option><option value="replace">Replace: delete what's here first</option></select></label>
+    <label>Import backup file<input id="bxFile" type="file" accept=".json,application/json,text/plain"></label>
+  </div>
+  <details style="margin-top:10px"><summary style="cursor:pointer;min-height:32px">Or paste backup text</summary>
+    <textarea id="bxText" rows="4" style="width:100%;margin-top:8px;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);color:var(--ink)" placeholder="Paste the copied backup here"></textarea>
+    <button id="bxPaste" style="margin-top:8px">Import pasted text</button>
+  </details>
+</section>
+
 <section class="card rep" id="report" style="margin-top:16px">
   <div class="list head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Monthly report</h2><button id="copyRep">Copy report</button></div>
   <p class="big" id="repHead" style="font-size:clamp(20px,3.4vw,28px);margin:12px 0 16px"></p>
@@ -283,6 +300,26 @@ $("fxList").addEventListener("click",ev=>{const e=ev.target.closest("[data-fe]")
   if(e){const f=(settings.fixed||[]).find(x=>x.id===e.dataset.fe);if(!f)return;fxEdit=f.id;$("xName").value=f.name;$("xAmt").value=f.amount;$("xCat").value=f.cat;$("xDay").value=f.day;$("xStart").value=f.start;$("xMonths").value=f.months||"";$("xSave").textContent="Save changes";$("xCancel").hidden=false;$("xName").focus()}
   if(d){const old=settings.fixed||[];lastFx=old;saveFixed(old.filter(x=>x.id!==d.dataset.fd));toast("Fixed expense deleted",true)}});
 let lastFx=null;
+function backupText(){return JSON.stringify({app:"my-expenses",version:1,exported:new Date().toISOString(),expenses:exps,settings})}
+async function doImport(txt){
+  let b;try{b=JSON.parse(txt)}catch(e){toast("That isn't a valid backup",false);return}
+  if(!b||b.app!=="my-expenses"||typeof b.expenses!=="object"){toast("That isn't a My Expenses backup",false);return}
+  const replace=$("bxMode").value==="replace",inc=b.expenses||{};let n=0;
+  if(replace)for(const id of Object.keys(exps))if(!inc[id]){delete exps[id];store?.del(id)}
+  for(const[id,e]of Object.entries(inc)){if(!e||!e.date||!(+e.amount>0))continue;const cur=exps[id];
+    if(replace||!cur||(e.ts||0)>(cur.ts||0)){const v={date:String(e.date).slice(0,10),amount:+e.amount,cat:String(e.cat||"Other"),note:String(e.note||""),ts:+e.ts||Date.now()};exps[id]=v;store?.save(id,v);n++}}
+  const bs=b.settings||{};
+  if(replace)settings={...settings,...bs};
+  else{const fx=[...(settings.fixed||[])];for(const f of bs.fixed||[])if(f&&!fx.some(x=>x.id===f.id))fx.push(f);
+    settings={...settings,fixed:fx,byMonth:{...(bs.byMonth||{}),...(settings.byMonth||{})},catLimits:{...(bs.catLimits||{}),...(settings.catLimits||{})},income:settings.income||bs.income||0,limit:settings.limit||bs.limit||0,currency:settings.currency||bs.currency||"EGP"}}
+  store?.saveSettings(settings);render();toast(`Imported ${n} expense${n===1?"":"s"}`,false)}
+$("bxFile").addEventListener("change",async ev=>{const f=ev.target.files[0];if(!f)return;try{await doImport(await f.text())}catch(e){toast("Couldn't read that file",false)}ev.target.value=""});
+$("bxPaste").onclick=()=>{const t=$("bxText").value.trim();if(t){doImport(t);$("bxText").value=""}};
+$("bxCopy").onclick=async()=>{try{await navigator.clipboard.writeText(backupText());toast("Backup copied. Paste it on the other device",false)}catch(e){$("bxText").value=backupText();$("bxText").closest("details").open=true;$("bxText").select();toast("Select all and copy the text below",false)}};
+$("bxExport").onclick=async()=>{const txt=backupText(),name="my-expenses-backup-"+today+".json";
+  try{const dl=window.claude?await window.claude.use("downloads"):null;if(dl){await dl.save({filename:name,data:txt});return}}catch(e){}
+  try{const file=new File([txt],name,{type:"application/json"});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:"My Expenses backup"});return}}catch(e){if(e?.name==="AbortError")return}
+  try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast("Backup saved to Downloads",false)}catch(e){$("bxCopy").click()}};
 function resetForm(){editing=null;$("addForm").reset();$("fDate").value=view===today.slice(0,7)?today:view+"-01";$("formTitle").textContent="Add an expense";$("fSave").textContent="Add expense";$("fCancel").hidden=true}
 
 $("addForm").addEventListener("submit",ev=>{ev.preventDefault();
